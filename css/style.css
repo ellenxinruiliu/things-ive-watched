@@ -83,21 +83,15 @@ button:focus-visible { outline: 1px solid var(--ink); outline-offset: 6px; }
 .sub .d { position: absolute; left: 71px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); transform: scale(.6); transition: transform .25s; }
 .sub .r { position: absolute; left: 63px; top: -4px; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--ink); opacity: 0; transition: opacity .25s; }
 .sub .l { position: absolute; left: 0; top: 20px; width: 150px; font-family: var(--serif); font-style: italic; font-size: 17px; line-height: 1; color: #555; transition: color .25s; }
+.sub.up .l { top: -22px; }
+.sub .l { text-shadow: 0 0 4px var(--bg), 0 0 4px var(--bg), 0 0 8px var(--bg), 0 0 8px var(--bg); z-index: 1; }
 .sub .l i { font-family: var(--sans); font-style: normal; font-weight: 300; font-size: 10px; margin-left: 4px; }
 .sub:hover .d, .sub.sel .d { transform: scale(1); }
 .sub:hover .l, .sub.sel .l { color: var(--ink); }
 .sub.sel .r { opacity: 1; }
 .sub:focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
 
-.peek { position: absolute; left: 0; top: -50px; width: 150px; height: 40px; pointer-events: none; }
-.peek i { position: absolute; top: 8px; width: 22px; height: 33px; background: center / cover; outline: 1px solid rgba(0, 0, 0, .06); opacity: 0; transform: translateY(10px); transition: opacity .25s, transform .3s; }
-.peek i:nth-child(1) { left: 49px; } .peek i:nth-child(2) { left: 64px; } .peek i:nth-child(3) { left: 79px; }
-.sub:hover .peek i, .sub:focus-visible .peek i { opacity: 1; }
-.sub:hover .peek i:nth-child(1), .sub:focus-visible .peek i:nth-child(1) { transform: translate(-4px, -4px) rotate(-12deg); }
-.sub:hover .peek i:nth-child(2), .sub:focus-visible .peek i:nth-child(2) { transform: translateY(-10px); }
-.sub:hover .peek i:nth-child(3), .sub:focus-visible .peek i:nth-child(3) { transform: translate(4px, -4px) rotate(12deg); }
 
-#hint { left: 0; right: 0; bottom: 5vh; text-align: center; font-family: var(--serif); font-style: italic; font-size: 17px; color: var(--mute); transition: opacity .4s; }
 
 /* poster row */
 #reel { position: absolute; left: 0; right: 0; bottom: 0; height: 264px; background: var(--bg); border-top: 1px solid var(--rule); transform: translateY(100%); transition: transform .7s cubic-bezier(.5, 0, .2, 1); z-index: 5; }

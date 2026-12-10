@@ -3,7 +3,6 @@
 // films list, so a new genre or subgenre in films.json shows up on its own.
 
 const NS = 'http://www.w3.org/2000/svg';
-const TILE = ['#EDEBE7', '#E6E9EB', '#ECE9E2', '#E7EBE6', '#EEE8E6'];
 
 // Hand placed positions on the 1280 x 900 stage. Anything not listed here is
 // placed automatically.
@@ -12,11 +11,14 @@ const HUB_AT = {
   'Thriller': [880, 445], 'Animation': [580, 350],
 };
 const SUB_AT = {
-  'Romance & comedy/Comedy': [536, 155], 'Romance & comedy/Romance drama': [544, 264], 'Romance & comedy/Rom-com': [179, 268],
-  'Sci-fi/Action': [733, 106], 'Sci-fi/Adventure': [1045, 119], 'Sci-fi/Mystery & thriller': [1056, 250], 'Sci-fi/Horror': [797, 304],
-  'Drama/2020s drama': [264, 332], 'Drama/History & epics': [410, 509], 'Drama/Documentary': [283, 575], 'Drama/2010s drama': [97, 548],
-  'Thriller/Crime': [762, 344], 'Thriller/Mystery': [1033, 364], 'Thriller/Horror': [1064, 494], 'Thriller/Straight thriller': [874, 570],
-  'Animation/Family & romance': [594, 475],
+  'Romance & comedy/Hong Kong romance': [170, 128], 'Romance & comedy/Period romance': [370, 104], 'Romance & comedy/Bittersweet romance': [560, 140],
+  'Romance & comedy/K-drama romance': [150, 278], 'Romance & comedy/Satire & comedy': [540, 268],
+  'Sci-fi/Space epics': [720, 104], 'Sci-fi/Mind-bending': [1050, 108], 'Sci-fi/First contact': [1120, 215],
+  'Sci-fi/Sci-fi horror': [760, 286], 'Sci-fi/Neo-noir': [1040, 300],
+  'Drama/Coming of age': [95, 380], 'Drama/Period epic': [380, 525], 'Drama/Music drama': [120, 568],
+  'Thriller/Korean crime': [805, 360], 'Thriller/Revenge': [1060, 408], 'Thriller/Social thriller': [1100, 520],
+  'Thriller/Psychological': [890, 580], 'Thriller/Detective noir': [705, 545],
+  'Animation/Ghibli fantasy': [470, 452], 'Animation/Anime': [610, 470], 'Animation/Pixar': [705, 425],
 };
 // free spots for new genres, tried in order
 const HUB_SPOTS = [[580, 140], [1110, 330], [600, 560], [120, 150], [1150, 560], [420, 380], [740, 260]];
@@ -97,16 +99,9 @@ export function initMap(films) {
     h.subs.forEach((s, si) => {
       const b = el('button', 'sub');
       s.el = b;
-      const peek = el('span', 'peek');
-      s.films.slice(0, 3).forEach((f, i) => {
-        const t = el('i');
-        if (f.poster) t.style.backgroundImage = `url("${f.poster}")`;
-        else t.style.backgroundColor = TILE[(si + i) % TILE.length];
-        peek.append(t);
-      });
       const l = el('span', 'l', s.n);
       l.append(el('i', null, s.films.length));
-      b.append(peek, el('span', 'd'), el('span', 'r'), l);
+      b.append(el('span', 'd'), el('span', 'r'), l);
       b.setAttribute('aria-label', `${s.n}, ${s.films.length} films`);
       b.addEventListener('mouseenter', on); b.addEventListener('mouseleave', off);
       b.addEventListener('focus', on); b.addEventListener('blur', off);
@@ -134,6 +129,8 @@ export function initMap(films) {
       h.subs.forEach(s => {
         const sx = X(s.x), sy = Y(s.y);
         s.el.style.left = sx + 'px'; s.el.style.top = sy + 'px';
+        // a subgenre above its genre gets its label above the dot, clear of the line
+        s.el.classList.toggle('up', sy < hy - 12);
         const mx = (hx + sx) / 2, my = (hy + sy) / 2, cx = mx + (sy - hy) * .18, cy = my - (sx - hx) * .18;
         s.path.setAttribute('d', `M${hx.toFixed(1)} ${hy.toFixed(1)} Q${cx.toFixed(1)} ${cy.toFixed(1)} ${sx.toFixed(1)} ${sy.toFixed(1)}`);
       });
@@ -187,7 +184,6 @@ export function initMap(films) {
     if (curG && curG !== g) { delete curG.dataset.keep; curG.classList.remove('on'); }
     cur = btn; curG = g;
     btn.classList.add('sel'); g.dataset.keep = '1'; g.classList.add('on');
-    $('hint').style.opacity = 0;
     const go = () => { fill(h, s); void reel.offsetWidth; reel.classList.add('rolled'); };
     if (reel.classList.contains('open')) { reel.classList.remove('rolled'); timer = setTimeout(go, 380); }
     else { reel.classList.add('open'); stage.classList.add('open'); animateTo(1); timer = setTimeout(go, 420); }
@@ -202,7 +198,6 @@ export function initMap(films) {
     if (cur) cur.classList.remove('sel');
     if (curG) { delete curG.dataset.keep; curG.classList.remove('on'); }
     cur = curG = null;
-    $('hint').style.opacity = 1;
   }
 
   $('close').addEventListener('click', close);

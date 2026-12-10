@@ -324,6 +324,7 @@ export function initReel(container, caption, allFilms, isActive) {
   const P = { x: [], z: [], s: [] };
   const head = { x: 0, z: 0, s: 0, a: 0, v: 0 };
   let target = null, lastPointer = -1e9, clock = 0, wanderT = 0;
+  let vcap = VMAX, fitK = 1;   // fitK shrinks turns and look-ahead on narrow windows
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function reset(x, z, a) {
@@ -340,11 +341,11 @@ export function initReel(container, caption, allFilms, isActive) {
     // instead of circling it forever
     const reachable = dist > 2 * RMIN * Math.abs(Math.sin(diff)) * 0.9 || Math.abs(diff) < 0.35;
     let want = 0;
-    if (dist > 0.6 && reachable) want = Math.min(VMAX, (dist - 0.5) * 1.8) * (0.45 + 0.55 * Math.max(0, Math.cos(diff)));
+    if (dist > 0.6 && reachable) want = Math.min(vcap, (dist - 0.5) * 1.8) * (0.45 + 0.55 * Math.max(0, Math.cos(diff)));
     head.v += (want - head.v) * (1 - Math.exp(-dt * (want > head.v ? 2.6 : 4.0)));
     if (head.v < 0.004) { head.v = 0; return; }
     // steering only happens while rolling, at most the turning radius
-    const maxTurn = head.v / RMIN * dt;
+    const maxTurn = head.v / (RMIN * fitK) * dt;
     head.a += Math.max(-maxTurn, Math.min(maxTurn, diff * (1 - Math.exp(-dt * 6))));
     const d = head.v * dt;
     head.x += Math.cos(head.a) * d;
@@ -360,22 +361,6 @@ export function initReel(container, caption, allFilms, isActive) {
       const k = Math.floor((head.s - 100) / cycle) * cycle;
       head.s -= k;
       for (let i = 0; i < P.s.length; i++) P.s[i] -= k;
-    }
-  }
-
-  function wander(t) {
-    const r = t * 0.22;
-    return [Math.cos(r) * 5.6, Math.sin(r * 1.37) * 2.6 - 0.2];
-  }
-
-  // lay a first curve so the page never opens empty
-  reset(-8, 2.4, -0.15);
-  {
-    const path = [[-3.5, 2.0], [0.5, -1.0], [3.6, 0.8], [5.2, -0.6]];
-    let pi = 0;
-    for (let t = 0; t < 16 && pi < path.length; t += 1 / 60) {
-      step(1 / 60, path[pi][0], path[pi][1]);
-      if (Math.hypot(path[pi][0] - head.x, path[pi][1] - head.z) < 1.4) pi++;
     }
   }
 
@@ -446,8 +431,9 @@ export function initReel(container, caption, allFilms, isActive) {
   }
   container.addEventListener('pointermove', e => {
     toNdc(e);
-    ndc.x = Math.max(-0.82, Math.min(0.82, ndc.x));
-    ndc.y = Math.max(-0.7, Math.min(0.62, ndc.y));
+    // aim only inside the safe area, so the roll never heads off the page
+    ndc.x = Math.max(-SAFE.x * 0.92, Math.min(SAFE.x * 0.92, ndc.x));
+    ndc.y = Math.max(SAFE.bottom * 0.92, Math.min(SAFE.top * 0.92, ndc.y));
     ray.setFromCamera(ndc, camera);
     if (ray.ray.intersectPlane(plane, hit)) { target = [hit.x, hit.z]; lastPointer = clock; }
   });
@@ -480,9 +466,52 @@ export function initReel(container, caption, allFilms, isActive) {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
   }
   new ResizeObserver(resize).observe(container);
   resize();
+
+  // ---------- staying on the page ----------
+  // The safe area is a box in screen space (-1..1), with room for the roll
+  // and the strip's width. The roll's floor point must stay inside it; the
+  // roll rises above that point, hence the lower top edge.
+  const SAFE = { x: 0.72, top: 0.34, bottom: -0.55 };
+  const sRay = new THREE.Raycaster(), sNdc = new THREE.Vector2(), sHit = new THREE.Vector3(), sP = new THREE.Vector3();
+  function floorAt(nx, ny) {
+    sNdc.set(nx, ny);
+    sRay.setFromCamera(sNdc, camera);
+    return sRay.ray.intersectPlane(plane, sHit) ? [sHit.x, sHit.z] : [0, 0];
+  }
+  function inside(x, z, k = 1) {
+    sP.set(x, 0, z).project(camera);
+    return Math.abs(sP.x) < SAFE.x * k && sP.y < SAFE.top * k && sP.y > SAFE.bottom * k;
+  }
+  const MID = (SAFE.top + SAFE.bottom) / 2, HALF = (SAFE.top - SAFE.bottom) / 2;
+  // wandering on its own: a slow loop fitted to the window
+  function wander(t) {
+    const r = t * 0.22;
+    return floorAt(Math.cos(r) * SAFE.x * 0.78, MID + Math.sin(r * 1.37) * HALF * 0.75);
+  }
+  let homing = false;
+  // keep any aim point inside the safe area
+  function clampAim(t) {
+    sP.set(t[0], 0, t[1]).project(camera);
+    const nx = Math.max(-SAFE.x * 0.88, Math.min(SAFE.x * 0.88, sP.x));
+    const ny = Math.max(SAFE.bottom * 0.88, Math.min(SAFE.top * 0.88, sP.y));
+    return nx === sP.x && ny === sP.y ? t : floorAt(nx, ny);
+  }
+
+  // lay a first curve, inside the window, so the page never opens empty
+  {
+    const start = floorAt(-SAFE.x * 0.9, MID + HALF * 0.3);
+    reset(start[0], start[1], -0.2);
+    const path = [[-0.35, MID + HALF * 0.55], [0.05, MID - HALF * 0.6], [0.45, MID + HALF * 0.25], [SAFE.x * 0.8, MID - HALF * 0.4]].map(([x, y]) => floorAt(x, y));
+    let pi = 0;
+    for (let t = 0; t < 16 && pi < path.length; t += 1 / 60) {
+      step(1 / 60, path[pi][0], path[pi][1]);
+      if (Math.hypot(path[pi][0] - head.x, path[pi][1] - head.z) < 1.4) pi++;
+    }
+  }
 
   let last = performance.now();
   function frame(now) {
@@ -490,16 +519,31 @@ export function initReel(container, caption, allFilms, isActive) {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     if (!isActive() || document.hidden) return;
+    tick(dt);
+    build();
+    renderer.render(scene, camera);
+  }
+  function tick(dt) {
     clock += dt;
     let t = target;
     if (!t || clock - lastPointer > 6) {
       if (reduce) t = [head.x, head.z];
       else { wanderT += dt; t = wander(wanderT); }
     }
+    t = clampAim(t);
+    // look ahead along the heading: if the roll is about to leave the safe
+    // area, slow down and curve back towards the middle in good time
+    const L = floorAt(-SAFE.x, MID), R = floorAt(SAFE.x, MID);
+    fitK = Math.max(0.35, Math.min(1, Math.hypot(R[0] - L[0], R[1] - L[1]) / 11));
+    const ca = Math.cos(head.a), sa = Math.sin(head.a);
+    let ahead = inside(head.x, head.z);
+    for (const d of [0.9, 1.8, 2.6 + head.v * 0.4]) if (!inside(head.x + ca * d * fitK, head.z + sa * d * fitK)) ahead = false;
+    if (!ahead) homing = true;
+    else if (homing && inside(head.x, head.z, 0.75)) homing = false;
+    vcap = (homing ? VMAX * 0.55 : VMAX) * (0.5 + 0.5 * fitK);
+    if (homing) t = floorAt(0, MID);
     const sub = Math.ceil(dt / (1 / 120));
     for (let i = 0; i < sub; i++) step(dt / sub, t[0], t[1]);
-    build();
-    renderer.render(scene, camera);
   }
   build();
   requestAnimationFrame(frame);
@@ -508,6 +552,20 @@ export function initReel(container, caption, allFilms, isActive) {
     debug: {
       simulate(seconds, tx, tz) { for (let t = 0; t < seconds; t += 1 / 120) step(1 / 120, tx, tz); build(); renderer.render(scene, camera); },
       state: () => ({ ...head, points: P.x.length }),
+      // run the real per-frame logic for a while; returns the worst screen position reached
+      run(seconds, aim) {
+        if (aim) { target = aim; lastPointer = clock; }
+        let worst = { x: 0, top: -9, bottom: 9 };
+        for (let t = 0; t < seconds; t += 1 / 60) {
+          if (aim) lastPointer = clock;
+          tick(1 / 60);
+          sP.set(head.x, 0, head.z).project(camera);
+          worst.x = Math.max(worst.x, Math.abs(sP.x)); worst.top = Math.max(worst.top, sP.y); worst.bottom = Math.min(worst.bottom, sP.y);
+        }
+        build(); renderer.render(scene, camera);
+        return worst;
+      },
+      aimAt: (nx, ny) => floorAt(nx, ny),
     },
   };
 }
