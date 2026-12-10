@@ -16,7 +16,7 @@ const SUB_AT = {
   'Romance & comedy/Hong Kong romance': [170, 128], 'Romance & comedy/Period romance': [370, 104], 'Romance & comedy/Bittersweet romance': [560, 140],
   'Romance & comedy/K-drama romance': [150, 278], 'Romance & comedy/Satire & comedy': [540, 268],
   'Sci-fi/Space epics': [720, 104], 'Sci-fi/Mind-bending': [1050, 108], 'Sci-fi/First contact': [1120, 215],
-  'Sci-fi/Sci-fi horror': [760, 286], 'Sci-fi/Neo-noir': [1040, 300],
+  'Sci-fi/Sci-fi horror': [730, 245], 'Sci-fi/Neo-noir': [1040, 300],
   'Drama/Coming of age': [95, 380], 'Drama/Period epic': [380, 525], 'Drama/Music drama': [120, 568],
   'Thriller/Korean crime': [805, 360], 'Thriller/Revenge': [1060, 408], 'Thriller/Social thriller': [1100, 520],
   'Thriller/Psychological': [890, 580], 'Thriller/Detective noir': [705, 545],
@@ -165,18 +165,19 @@ export function initMap(films) {
     pl.replaceChildren();
     pl.scrollLeft = 0;
     s.films.forEach((f, i) => {
+      const card = el('div', 'card');
+      card.style.transitionDelay = (i * 0.06) + 's';
       const p = el('button', 'pst');
-      p.style.transitionDelay = (i * 0.06) + 's';
       // a real poster, or else just the film's name: no stand-in pictures here
       if (f.poster) { p.style.backgroundImage = `url("${f.poster}")`; p.classList.add('img'); }
       p.append(el('b', null, f.title), el('span', null, f.year));
-      p.setAttribute('aria-label', `${f.title}, ${f.year}`);
-      const show = () => { pl.querySelectorAll('.cur').forEach(x => x.classList.remove('cur')); p.classList.add('cur'); caption(f); };
-      p.addEventListener('mouseenter', show);
-      p.addEventListener('focus', show);
-      p.addEventListener('mouseleave', () => { p.classList.remove('cur'); caption(null); });
-      p.addEventListener('click', e => { e.stopPropagation(); show(); });
-      pl.appendChild(p);
+      p.setAttribute('aria-label', `${f.title}, ${f.year}${f.rating ? ', ' + f.rating + ' stars' : ''}`);
+      // name and stars always visible under the poster
+      const cap = el('div', 'cap');
+      cap.append(el('b', null, f.title));
+      if (f.rating) cap.append(el('span', 'stars', stars(f.rating)));
+      card.append(p, cap);
+      pl.appendChild(card);
     });
     caption(null);
   }
