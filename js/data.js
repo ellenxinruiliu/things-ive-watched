@@ -1,6 +1,7 @@
 // Loads data/films.json. It has two lists:
 // - "films": every film needs a title, year, genre and subgenre;
-//   originalTitle, still and poster may be empty strings.
+//   originalTitle, still and poster may be empty strings. rating is your
+//   Letterboxd stars, 0.5 to 5 in half steps, or null if you haven't rated it.
 // - "frames" (optional): pictures that aren't films, just a "still". They
 //   appear on the film roll between the films and nowhere else.
 
@@ -22,6 +23,7 @@ export async function loadArchive(url = 'data/films.json') {
       year: f.year ?? '',
       genre: String(f.genre),
       subgenre: String(f.subgenre),
+      rating: Number(f.rating) > 0 ? Math.round(Math.min(5, Number(f.rating)) * 2) / 2 : null,
       still: f.still || '',
       poster: f.poster || '',
     }));
@@ -42,4 +44,10 @@ export function rollOrder(films, frames) {
   });
   while (fi < frames.length) out.push(frames[fi++]);
   return out;
+}
+
+// 4.5 -> "★★★★½"
+export function stars(rating) {
+  if (!rating) return '';
+  return '\u2605'.repeat(Math.floor(rating)) + (rating % 1 ? '\u00BD' : '');
 }

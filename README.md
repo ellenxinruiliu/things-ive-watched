@@ -21,10 +21,12 @@ then open http://localhost:8000.
 3. Add a line to `data/films.json`:
 
 ```json
-{"title": "Past Lives", "originalTitle": "", "year": 2023, "genre": "Romance & comedy", "subgenre": "Romance drama", "still": "images/stills/past-lives.jpg", "poster": "images/posters/past-lives.jpg"}
+{"title": "Past Lives", "originalTitle": "", "year": 2023, "genre": "Romance & comedy", "subgenre": "Bittersweet romance", "rating": null, "still": "images/stills/past-lives.jpg", "poster": "images/posters/past-lives.jpg"}
 ```
 
-`originalTitle`, `still` and `poster` can be empty strings. A film without a
+`originalTitle`, `still` and `poster` can be empty strings. Add `"rating": 4.5`
+(your Letterboxd stars, 0.5 to 5) to show stars in the captions, or leave it
+`null`. A film without a
 still gets a coloured title card on the reel; one without a poster gets a
 plain tile on the map. A new genre or subgenre appears on the map by itself
 (hand placed positions for the current ones live at the top of `js/map.js`).

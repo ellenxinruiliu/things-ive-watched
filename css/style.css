@@ -116,3 +116,6 @@ button:focus-visible { outline: 1px solid var(--ink); outline-offset: 6px; }
   #land .go { top: auto; bottom: 4vh; right: 6vw; }
 }
 
+
+/* Letterboxd stars */
+.stars { color: var(--ink) !important; letter-spacing: .12em; font-size: 13px; }

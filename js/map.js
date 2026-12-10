@@ -2,6 +2,8 @@
 // subgenre rolls out that subgenre's posters. Everything is built from the
 // films list, so a new genre or subgenre in films.json shows up on its own.
 
+import { stars } from './data.js';
+
 const NS = 'http://www.w3.org/2000/svg';
 
 // Hand placed positions on the 1280 x 900 stage. Anything not listed here is
@@ -155,6 +157,7 @@ export function initMap(films) {
     if (!f) return;
     sub.append(el('em', null, f.title));
     sub.append(document.createTextNode((f.originalTitle ? '  ·  ' + f.originalTitle : '') + '  ·  ' + f.year));
+    if (f.rating) { sub.append(document.createTextNode('  ·  ')); sub.append(el('span', 'stars', stars(f.rating))); }
   }
 
   function fill(h, s) {

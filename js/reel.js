@@ -19,6 +19,7 @@
 
 import * as THREE from './vendor/three.module.min.js';
 import { blurFrame } from './blur.js';
+import { stars } from './data.js';
 
 const W = 1;                        // strip and roll width (world units)
 const FL = W * 340 / 300;           // length of one frame along the strip
@@ -449,6 +450,7 @@ export function initReel(container, caption, allFilms, isActive) {
     const b = document.createElement('b'); b.textContent = f.title; caption.append(b);
     if (f.originalTitle) { const s = document.createElement('span'); s.textContent = f.originalTitle; caption.append(s); }
     const y = document.createElement('span'); y.textContent = f.year; caption.append(y);
+    if (f.rating) { const r = document.createElement('span'); r.className = 'stars'; r.textContent = stars(f.rating); caption.append(r); }
     caption.classList.add('on');
   });
   addEventListener('keydown', e => {
