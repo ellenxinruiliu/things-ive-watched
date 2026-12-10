@@ -24,7 +24,7 @@ import { stars } from './data.js';
 const W = 1;                        // strip and roll width (world units)
 const FL = W * 340 / 300;           // length of one frame along the strip
 const DS = 0.03;                    // spacing of laid points
-const LMAX = 60;                    // longest strip kept on the floor
+const LMAX = 140;                   // longest strip kept on the floor (the oldest end is trimmed past this)
 const VMAX = 3.6;                   // top speed, units per second
 const RMIN = 1.1;                   // tightest turning radius
 const RO = 1.0;                     // outer radius of the roll
@@ -325,7 +325,9 @@ export function initReel(container, caption, allFilms, isActive) {
   const P = { x: [], z: [], s: [] };
   const head = { x: 0, z: 0, s: 0, a: 0, v: 0 };
   let target = null, lastPointer = -1e9, clock = 0, wanderT = 0;
-  let vcap = VMAX, fitK = 1;   // fitK shrinks turns and look-ahead on narrow windows
+  let vcap = VMAX, fitK = 1;          // fitK shrinks turns and look-ahead on narrow windows
+  let homing = false, homeHold = 0;  // turning back from an edge
+  let guardReady = false;            // the edge stop needs the camera set up first
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function reset(x, z, a) {
@@ -340,17 +342,30 @@ export function initReel(container, caption, allFilms, isActive) {
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     // a target inside the turning circle can't be reached: ease to a stop
     // instead of circling it forever
-    const reachable = dist > 2 * RMIN * Math.abs(Math.sin(diff)) * 0.9 || Math.abs(diff) < 0.35;
+    // (when turning back from an edge it keeps rolling round the curve instead)
+    const reachable = homing || dist > 2 * RMIN * fitK * Math.abs(Math.sin(diff)) * 0.9 || Math.abs(diff) < 0.35;
     let want = 0;
-    if (dist > 0.6 && reachable) want = Math.min(vcap, (dist - 0.5) * 1.8) * (0.45 + 0.55 * Math.max(0, Math.cos(diff)));
+    if (homing) want = Math.max(1.2, Math.min(vcap, dist * 1.8));
+    else if (dist > 0.6 && reachable) want = Math.min(vcap, (dist - 0.5) * 1.8) * (0.45 + 0.55 * Math.max(0, Math.cos(diff)));
     head.v += (want - head.v) * (1 - Math.exp(-dt * (want > head.v ? 2.6 : 4.0)));
     if (head.v < 0.004) { head.v = 0; return; }
     // steering only happens while rolling, at most the turning radius
     const maxTurn = head.v / (RMIN * fitK) * dt;
     head.a += Math.max(-maxTurn, Math.min(maxTurn, diff * (1 - Math.exp(-dt * 6))));
     const d = head.v * dt;
-    head.x += Math.cos(head.a) * d;
-    head.z += Math.sin(head.a) * d;
+    const nx = head.x + Math.cos(head.a) * d, nz = head.z + Math.sin(head.a) * d;
+    // last line of defence: never roll past the edge of the safe area. Stop
+    // there and turn towards the middle, then roll on.
+    if (guardReady && !inside(nx, nz, 1.1)) {
+      const c = floorAt(0, MID);
+      let df = Math.atan2(c[1] - head.z, c[0] - head.x) - head.a;
+      df = Math.atan2(Math.sin(df), Math.cos(df));
+      head.a += Math.max(-1.8 * dt, Math.min(1.8 * dt, df));
+      head.v = 0;
+      return;
+    }
+    head.x = nx;
+    head.z = nz;
     head.s += d;
     const n = P.x.length - 1;
     if (Math.hypot(head.x - P.x[n], head.z - P.z[n]) >= DS) {
@@ -494,7 +509,6 @@ export function initReel(container, caption, allFilms, isActive) {
     const r = t * 0.22;
     return floorAt(Math.cos(r) * SAFE.x * 0.78, MID + Math.sin(r * 1.37) * HALF * 0.75);
   }
-  let homing = false;
   // keep any aim point inside the safe area
   function clampAim(t) {
     sP.set(t[0], 0, t[1]).project(camera);
@@ -502,6 +516,8 @@ export function initReel(container, caption, allFilms, isActive) {
     const ny = Math.max(SAFE.bottom * 0.88, Math.min(SAFE.top * 0.88, sP.y));
     return nx === sP.x && ny === sP.y ? t : floorAt(nx, ny);
   }
+
+  guardReady = true;
 
   // lay a first curve, inside the window, so the page never opens empty
   {
@@ -538,10 +554,17 @@ export function initReel(container, caption, allFilms, isActive) {
     const L = floorAt(-SAFE.x, MID), R = floorAt(SAFE.x, MID);
     fitK = Math.max(0.35, Math.min(1, Math.hypot(R[0] - L[0], R[1] - L[1]) / 11));
     const ca = Math.cos(head.a), sa = Math.sin(head.a);
+    // only look as far as the aim point: the roll stops there anyway, and
+    // looking past it would make the guard fire for no reason
+    const reach = Math.hypot(t[0] - head.x, t[1] - head.z);
     let ahead = inside(head.x, head.z);
-    for (const d of [0.9, 1.8, 2.6 + head.v * 0.4]) if (!inside(head.x + ca * d * fitK, head.z + sa * d * fitK)) ahead = false;
-    if (!ahead) homing = true;
-    else if (homing && inside(head.x, head.z, 0.75)) homing = false;
+    for (const d of [0.9, 1.8, 2.6 + head.v * 0.4]) {
+      const dd = d === 0.9 ? d * fitK : Math.min(d * fitK, reach);   // the nearest check always runs
+      if (!inside(head.x + ca * dd, head.z + sa * dd)) ahead = false;
+    }
+    // once it turns back, commit to that for a moment: no flip-flopping
+    if (!ahead) { homing = true; homeHold = 0.5; }
+    else if (homing) { homeHold -= dt; if (homeHold <= 0 && inside(head.x, head.z, 0.75)) homing = false; }
     vcap = (homing ? VMAX * 0.55 : VMAX) * (0.5 + 0.5 * fitK);
     if (homing) t = floorAt(0, MID);
     const sub = Math.ceil(dt / (1 / 120));
@@ -557,10 +580,23 @@ export function initReel(container, caption, allFilms, isActive) {
       // run the real per-frame logic for a while; returns the worst screen position reached
       run(seconds, aim) {
         if (aim) { target = aim; lastPointer = clock; }
-        let worst = { x: 0, top: -9, bottom: 9 };
+        let worst = { x: 0, top: -9, bottom: 9, flips: 0, twitch: 0 };
+        let wasHoming = homing, prev = new Map();
         for (let t = 0; t < seconds; t += 1 / 60) {
           if (aim) lastPointer = clock;
           tick(1 / 60);
+          if (homing !== wasHoming) { worst.flips++; wasHoming = homing; }
+          // how far did film that was already laid move since the last frame?
+          build();
+          const cur = new Map();
+          for (let i = 0; i < P.s.length; i++) {
+            if (head.s - P.s[i] < RO * 1.3) continue;   // hidden under the roll
+            const k = P.s[i].toFixed(5), x = flat.pos[i * 6], z = flat.pos[i * 6 + 2];
+            cur.set(k, [x, z]);
+            const o = prev.get(k);
+            if (o) worst.twitch = Math.max(worst.twitch, Math.hypot(x - o[0], z - o[1]));
+          }
+          prev = cur;
           sP.set(head.x, 0, head.z).project(camera);
           worst.x = Math.max(worst.x, Math.abs(sP.x)); worst.top = Math.max(worst.top, sP.y); worst.bottom = Math.min(worst.bottom, sP.y);
         }
